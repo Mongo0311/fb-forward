@@ -41,6 +41,16 @@ a.btn{display:inline-block;margin-top:18px;background:#1877f2;color:#fff;text-de
       if (parsed.protocol !== 'https:' || parsed.hostname !== 'www.facebook.com' ||
           parsed.username || parsed.password || parsed.port ||
           parsed.pathname.indexOf('/marketplace/') !== 0) target = null;
+      else {
+        // The Facebook iPhone app ignores location-pinned paths like /marketplace/<locationId>/search/
+        // and falls back to the home feed, so rewrite to the plain /marketplace/search/?query= form it understands.
+        var sq = parsed.searchParams.get('query');
+        if (sq && /\/search\/?$/.test(parsed.pathname)) {
+          target = 'https://www.facebook.com/marketplace/search/?query=' + encodeURIComponent(sq);
+          // mode=app: use the Facebook app's own fb:// link instead of a web link.
+          if (p.get('mode') === 'app') target = 'fb://marketplace/search/?query=' + encodeURIComponent(sq);
+        }
+      }
     } catch (e) { target = null; }
   }
   var go = document.getElementById('go');
