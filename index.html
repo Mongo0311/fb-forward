@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Redirecting to Facebook Marketplace…</title>
+<style>
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:40px 24px;text-align:center}
+h1{font-size:24px;margin:0 0 16px}
+p{color:#cbd5e1;font-size:17px;line-height:1.5}
+a.btn{display:inline-block;margin-top:18px;background:#1877f2;color:#fff;text-decoration:none;font-weight:700;font-size:22px;padding:14px 26px;border-radius:12px}
+.q{color:#94a3b8;font-size:15px;word-break:break-word}
+</style>
+</head>
+<body>
+<h1 id="h">Redirecting to Facebook Marketplace&hellip;</h1>
+<p id="msg">If nothing happens, tap the button below.</p>
+<p class="q" id="q"></p>
+<a class="btn" id="go" href="https://www.facebook.com/marketplace/" rel="noreferrer">Tap here if not redirected</a>
+<noscript><p>JavaScript is off. Tap the button above to open Marketplace.</p></noscript>
+<script>
+(function () {
+  // Only Facebook Marketplace URLs are allowed, so this page cannot be used as an open redirect.
+  var PREFIX = 'https://www.facebook.com/marketplace/';
+  var BASE = 'https://www.facebook.com/marketplace/search/';
+  var p = new URLSearchParams(location.search);
+  var target = null;
+  var u = p.get('url') || p.get('u');
+  var q = p.get('q');
+  if (u) {
+    // URLSearchParams already percent-decodes the value once.
+    if (u.indexOf(PREFIX) === 0) target = u;
+  } else if (q) {
+    target = BASE + '?query=' + encodeURIComponent(q);
+  }
+  if (target) {
+    try {
+      var parsed = new URL(target);
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'www.facebook.com' ||
+          parsed.username || parsed.password || parsed.port ||
+          parsed.pathname.indexOf('/marketplace/') !== 0) target = null;
+    } catch (e) { target = null; }
+  }
+  var go = document.getElementById('go');
+  if (!target) {
+    document.getElementById('h').textContent = 'No Marketplace search to open';
+    document.getElementById('msg').textContent = 'This link is missing a valid Facebook Marketplace target.';
+    return;
+  }
+  go.href = target;
+  var m = /[?&]query=([^&]*)/.exec(target);
+  if (m) { try { document.getElementById('q').textContent = 'Search: ' + decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) {} }
+  var meta = document.createElement('meta');
+  meta.httpEquiv = 'refresh';
+  meta.content = '0;url=' + target;
+  document.head.appendChild(meta);
+  location.replace(target);
+})();
+</script>
+</body>
+</html>
