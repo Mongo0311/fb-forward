@@ -22,26 +22,46 @@ a.btn{display:inline-block;margin-top:18px;background:#1877f2;color:#fff;text-de
 <noscript><p>JavaScript is off. Tap the button above to open Marketplace.</p></noscript>
 <script>
 (function () {
-  // Only Facebook Marketplace URLs are allowed, so this page cannot be used as an open redirect.
+  // Only Facebook Marketplace, event and post URLs are allowed, so this page cannot be used as an open redirect.
   var PREFIX = 'https://www.facebook.com/marketplace/';
   var BASE = 'https://www.facebook.com/marketplace/search/';
   var p = new URLSearchParams(location.search);
   var target = null;
+  var kind = 'marketplace';
   var u = p.get('url') || p.get('u');
   var q = p.get('q');
   if (u) {
     // URLSearchParams already percent-decodes the value once.
-    if (u.indexOf(PREFIX) === 0) target = u;
+    if (/^https:\/\/(www\.|m\.|web\.)?facebook\.com\//.test(u)) target = u;
   } else if (q) {
     target = BASE + '?query=' + encodeURIComponent(q);
   }
   if (target) {
     try {
       var parsed = new URL(target);
-      if (parsed.protocol !== 'https:' || parsed.hostname !== 'www.facebook.com' ||
-          parsed.username || parsed.password || parsed.port ||
-          parsed.pathname.indexOf('/marketplace/') !== 0) target = null;
+      // Accept m./web./bare facebook.com hosts too, and normalize them to www.
+      var hostOk = /^(www\.|m\.|web\.)?facebook\.com$/.test(parsed.hostname);
+      var path = parsed.pathname;
+      var ev = /^\/events\/(\d+)\/?/.exec(path);
+      // Event pages and announcement posts (group posts, page posts, permalinks, share links).
+      var isPost = /^\/(groups\/[^\/]+\/(posts|permalink)\/[^\/]+|[A-Za-z0-9.\-]+\/posts\/[^\/]+|share\/[a-z]\/[^\/]+|share\/[^\/]+|permalink\.php|story\.php)\/?$/.test(path);
+      if (parsed.protocol !== 'https:' || !hostOk ||
+          parsed.username || parsed.password || parsed.port) target = null;
+      else if (ev) {
+        kind = 'event';
+        // Plain event link with no tracking parameters, which the Facebook app opens on the event itself.
+        target = 'https://www.facebook.com/events/' + ev[1] + '/';
+        if (p.get('mode') === 'app') target = 'fb://event/' + ev[1];
+      } else if (isPost) {
+        kind = 'post';
+        var keep = new URLSearchParams();
+        ['story_fbid', 'id'].forEach(function (k) { var v = parsed.searchParams.get(k); if (v) keep.set(k, v); });
+        var qs = keep.toString();
+        target = 'https://www.facebook.com' + path + (qs ? '?' + qs : '');
+      } else if (path.indexOf('/marketplace/') !== 0) target = null;
       else {
+        parsed = new URL('https://www.facebook.com' + path + parsed.search);
+        target = parsed.toString();
         // The Facebook iPhone app ignores location-pinned paths like /marketplace/<locationId>/search/
         // and falls back to the home feed, so rewrite to the plain /marketplace/search/?query= form it understands.
         var sq = parsed.searchParams.get('query');
@@ -55,9 +75,14 @@ a.btn{display:inline-block;margin-top:18px;background:#1877f2;color:#fff;text-de
   }
   var go = document.getElementById('go');
   if (!target) {
-    document.getElementById('h').textContent = 'No Marketplace search to open';
-    document.getElementById('msg').textContent = 'This link is missing a valid Facebook Marketplace target.';
+    document.getElementById('h').textContent = 'No Facebook link to open';
+    document.getElementById('msg').textContent = 'This link is missing a valid Facebook Marketplace, event or post target.';
     return;
+  }
+  if (kind !== 'marketplace') {
+    var label = kind === 'event' ? 'Redirecting to Facebook event\u2026' : 'Redirecting to Facebook post\u2026';
+    document.title = label;
+    document.getElementById('h').textContent = label;
   }
   go.href = target;
   var m = /[?&]query=([^&]*)/.exec(target);
